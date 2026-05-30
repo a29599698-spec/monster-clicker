@@ -1,0 +1,1258 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#1a3a8f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Monster Clicker">
+<link rel="manifest" href="manifest.json">
+<title>Monster Clicker</title>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Tajawal', sans-serif;
+    background: #ffffff;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  #game-area {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* top info */
+  #top-bar {
+    position: absolute;
+    top: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    white-space: nowrap;
+  }
+  .info-chip {
+    background: #f0f4ff;
+    border: 2px solid #d0d8ff;
+    border-radius: 30px;
+    padding: 5px 14px;
+    font-size: 13px;
+    font-weight: 700;
+    color: #3344aa;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .info-chip span.val { color: #1a1a2e; }
+
+  /* monster */
+  #monster-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    margin-top: 30px;
+  }
+  #monster-emoji {
+    font-size: 110px;
+    cursor: pointer;
+    transition: transform 0.07s ease;
+    filter: drop-shadow(0 8px 24px rgba(0,0,0,0.10));
+    line-height: 1;
+    display: block;
+    position: relative;
+    z-index: 2;
+  }
+  #monster-emoji:active { transform: scale(0.88); }
+  #monster-emoji.hit { animation: hit-shake 0.15s ease; }
+  @keyframes hit-shake {
+    0%   { transform: scale(0.88) rotate(-5deg); }
+    50%  { transform: scale(1.05) rotate(4deg); }
+    100% { transform: scale(1) rotate(0deg); }
+  }
+  #monster-name {
+    font-size: 18px;
+    font-weight: 900;
+    color: #1a1a2e;
+  }
+  #health-bar-wrap {
+    width: 260px;
+    background: #eee;
+    border-radius: 20px;
+    height: 20px;
+    overflow: hidden;
+    border: 2px solid #ddd;
+    position: relative;
+  }
+  #health-bar {
+    height: 100%;
+    background: linear-gradient(90deg, #ff4d4d, #ff8c00);
+    border-radius: 20px;
+    transition: width 0.12s ease;
+  }
+  #health-text {
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 700;
+    color: #fff;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.4);
+  }
+
+  /* skills bar */
+  #skills-bar {
+    display: flex;
+    gap: 12px;
+    margin-top: 18px;
+    align-items: center;
+    justify-content: center;
+  }
+  .skill-slot {
+    width: 60px;
+    height: 60px;
+    background: #e8eeff;
+    border: 3px solid #aab8ee;
+    border-radius: 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.1s, box-shadow 0.1s;
+    font-size: 26px;
+  }
+  .skill-slot.locked {
+    background: #f0f0f0;
+    border-color: #ccc;
+    cursor: default;
+    filter: grayscale(1) opacity(0.5);
+  }
+  .skill-slot.ready {
+    border-color: #f0a500;
+    box-shadow: 0 0 14px rgba(240,165,0,0.6);
+    animation: skill-glow 0.8s ease infinite alternate;
+    cursor: pointer;
+  }
+  @keyframes skill-glow {
+    from { box-shadow: 0 0 8px rgba(240,165,0,0.4); }
+    to   { box-shadow: 0 0 22px rgba(240,165,0,0.9); }
+  }
+  .skill-slot.active-skill {
+    border-color: #00cc66;
+    box-shadow: 0 0 16px rgba(0,204,102,0.6);
+  }
+  .skill-slot.charging { cursor: default; }
+
+  /* cooldown ring overlay */
+  .skill-cd {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    background: rgba(0,0,0,0.55);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 900;
+    text-align: center;
+    padding: 2px 0;
+    font-family: 'Tajawal', sans-serif;
+  }
+  .skill-charge-bar {
+    position: absolute;
+    bottom: 0; left: 0;
+    height: 5px;
+    background: linear-gradient(90deg, #00bfff, #00ffaa);
+    transition: width 0.5s linear;
+    border-radius: 0 0 0 11px;
+  }
+
+  /* floats */
+  .dmg-float {
+    position: fixed;
+    font-size: 22px;
+    font-weight: 900;
+    color: #e00;
+    pointer-events: none;
+    animation: float-up 0.7s ease forwards;
+    z-index: 1000;
+    text-shadow: 0 2px 6px rgba(0,0,0,0.2);
+  }
+  .gold-float {
+    position: fixed;
+    font-size: 20px;
+    font-weight: 900;
+    color: #e6a800;
+    pointer-events: none;
+    animation: float-up 0.9s ease forwards;
+    z-index: 1000;
+    text-shadow: 0 2px 6px rgba(0,0,0,0.15);
+  }
+  .skill-float {
+    position: fixed;
+    font-size: 20px;
+    font-weight: 900;
+    color: #7700ff;
+    pointer-events: none;
+    animation: float-up 0.8s ease forwards;
+    z-index: 1000;
+    text-shadow: 0 2px 6px rgba(0,0,0,0.2);
+  }
+  @keyframes float-up {
+    0%   { opacity: 1; transform: translateY(0) scale(1); }
+    100% { opacity: 0; transform: translateY(-70px) scale(1.3); }
+  }
+
+  /* special effects */
+  #effect-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .tornado-effect {
+    font-size: 90px;
+    animation: tornado-spin 0.5s linear infinite;
+    position: absolute;
+  }
+  @keyframes tornado-spin {
+    0%   { transform: rotate(0deg) scale(1); }
+    50%  { transform: rotate(180deg) scale(1.2); }
+    100% { transform: rotate(360deg) scale(1); }
+  }
+  .meteor-effect {
+    font-size: 80px;
+    position: absolute;
+    top: -100px;
+    animation: meteor-fall 0.6s ease forwards;
+  }
+  @keyframes meteor-fall {
+    0%   { top: -100px; opacity: 1; transform: rotate(-30deg) scale(0.5); }
+    70%  { top: 50%; opacity: 1; transform: rotate(-30deg) scale(1.3); }
+    100% { top: 50%; opacity: 0; transform: rotate(-30deg) scale(0.3); }
+  }
+  .double-aura {
+    position: absolute;
+    inset: -10px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255,200,0,0.3), transparent 70%);
+    animation: aura-pulse 0.4s ease infinite alternate;
+    pointer-events: none;
+  }
+  @keyframes aura-pulse {
+    from { transform: scale(1); opacity: 0.6; }
+    to   { transform: scale(1.15); opacity: 1; }
+  }
+
+  /* death anim */
+  #monster-emoji.dead {
+    animation: die 0.5s ease forwards;
+  }
+  @keyframes die {
+    0%   { opacity: 1; transform: scale(1); }
+    50%  { opacity: 0.4; transform: scale(1.3) rotate(20deg); }
+    100% { opacity: 0; transform: scale(0) rotate(45deg); }
+  }
+
+  /* bottom nav */
+  #bottom-bar {
+    height: 72px;
+    background: #1a3a8f;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    padding: 0 24px;
+    flex-shrink: 0;
+  }
+  .nav-btn {
+    background: #ffffff;
+    border: none;
+    border-radius: 14px;
+    width: 52px;
+    height: 52px;
+    cursor: pointer;
+    font-size: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.12s, box-shadow 0.12s;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.18);
+  }
+  .nav-btn:hover { transform: scale(1.08); box-shadow: 0 4px 16px rgba(0,0,0,0.22); }
+  .nav-btn:active { transform: scale(0.94); }
+  .nav-btn.active-btn { background: #ffe066; }
+
+  /* screens */
+  .screen {
+    position: absolute;
+    inset: 0;
+    background: #fff;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 24px 16px 100px;
+    overflow-y: auto;
+    z-index: 50;
+  }
+  .screen.visible { display: flex; }
+  .screen h2 { font-size: 22px; font-weight: 900; color: #1a3a8f; margin-bottom: 18px; }
+
+  /* upgrade cards */
+  .upgrade-card {
+    background: #f5f8ff;
+    border: 2px solid #c8d8ff;
+    border-radius: 16px;
+    padding: 14px 18px;
+    width: 100%;
+    max-width: 340px;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .upgrade-info { text-align: right; }
+  .upgrade-info .up-label { font-size: 13px; color: #666; }
+  .upgrade-info .up-val { font-size: 17px; font-weight: 900; color: #1a1a2e; }
+  .up-btn {
+    background: #1a3a8f;
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    padding: 8px 16px;
+    font-family: 'Tajawal', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.15s, transform 0.1s;
+    white-space: nowrap;
+  }
+  .up-btn:hover:not(:disabled) { background: #2a50c0; transform: scale(1.04); }
+  .up-btn:disabled { background: #aaa; cursor: not-allowed; }
+
+  /* skill screen */
+  .skill-card {
+    background: #fff8f0;
+    border: 2px solid #f0c88a;
+    border-radius: 16px;
+    padding: 14px 18px;
+    width: 100%;
+    max-width: 340px;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .skill-card.owned { border-color: #00cc66; background: #f0fff8; }
+  .skill-info { text-align: right; }
+  .skill-info .sk-name { font-size: 15px; font-weight: 900; color: #1a1a2e; }
+  .skill-info .sk-desc { font-size: 12px; color: #666; }
+  .sk-buy-btn {
+    background: #e67e00;
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    padding: 8px 14px;
+    font-family: 'Tajawal', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.15s, transform 0.1s;
+  }
+  .sk-buy-btn:hover:not(:disabled) { background: #c86a00; transform: scale(1.04); }
+  .sk-buy-btn:disabled { background: #aaa; cursor: not-allowed; }
+
+  /* overlays */
+  #stage-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(255,255,255,0.93);
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 200;
+    gap: 14px;
+  }
+  #stage-overlay.show { display: flex; }
+  #stage-overlay .big-emoji { font-size: 75px; animation: pop 0.4s ease; }
+  @keyframes pop {
+    0% { transform: scale(0); }
+    70% { transform: scale(1.2); }
+    100% { transform: scale(1); }
+  }
+  #stage-overlay h3 { font-size: 24px; font-weight: 900; color: #1a3a8f; }
+  #stage-overlay p { font-size: 15px; color: #555; }
+  #next-btn {
+    background: #1a3a8f; color: #fff; border: none; border-radius: 14px;
+    padding: 12px 36px; font-family: 'Tajawal', sans-serif; font-size: 17px;
+    font-weight: 900; cursor: pointer; margin-top: 6px; transition: transform 0.12s;
+  }
+  #next-btn:hover { transform: scale(1.05); }
+
+  /* boss warning */
+  #boss-warning {
+    position: absolute;
+    inset: 0;
+    background: rgba(0,0,0,0.85);
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 400;
+    gap: 14px;
+  }
+  #boss-warning.show { display: flex; }
+  #boss-warning .warn-emoji { font-size: 85px; animation: boss-pulse 0.6s ease infinite alternate; }
+  @keyframes boss-pulse {
+    0%   { transform: scale(1);    filter: drop-shadow(0 0 0px #f00); }
+    100% { transform: scale(1.15); filter: drop-shadow(0 0 30px #f00); }
+  }
+  #boss-warning h2 {
+    font-size: 28px; font-weight: 900; color: #ff3333;
+    text-shadow: 0 0 20px #f00; letter-spacing: 2px;
+    animation: boss-pulse 0.5s ease infinite alternate;
+  }
+  #boss-warning p { font-size: 15px; color: #ffcccc; }
+  #boss-ok-btn {
+    background: #cc0000; color: #fff; border: none; border-radius: 14px;
+    padding: 12px 40px; font-family: 'Tajawal', sans-serif; font-size: 17px;
+    font-weight: 900; cursor: pointer; margin-top: 8px;
+    box-shadow: 0 0 20px rgba(255,0,0,0.5); transition: transform 0.12s;
+  }
+  #boss-ok-btn:hover { transform: scale(1.06); }
+
+  /* win */
+  #win-screen {
+    position: absolute; inset: 0;
+    background: linear-gradient(135deg, #fff9e6, #fff);
+    display: none; flex-direction: column; align-items: center;
+    justify-content: center; z-index: 300; gap: 12px;
+  }
+  #win-screen.show { display: flex; }
+  #win-screen .trophy { font-size: 100px; animation: pop 0.5s ease; }
+  #win-screen h2 { font-size: 28px; font-weight: 900; color: #c8860a; }
+  #win-screen p { font-size: 15px; color: #555; }
+  #restart-btn {
+    background: #c8860a; color: #fff; border: none; border-radius: 14px;
+    padding: 12px 36px; font-family: 'Tajawal', sans-serif; font-size: 17px;
+    font-weight: 900; cursor: pointer; margin-top: 12px;
+  }
+
+  /* double attack indicator */
+  #double-indicator {
+    position: absolute;
+    top: 60px;
+    font-size: 13px;
+    font-weight: 900;
+    color: #e67e00;
+    background: #fff8e0;
+    border: 2px solid #f0c060;
+    border-radius: 20px;
+    padding: 4px 14px;
+    display: none;
+    animation: aura-pulse 0.4s ease infinite alternate;
+  }
+  #double-indicator.show { display: block; }
+</style>
+</head>
+<body>
+
+<div id="game-area">
+
+  <!-- top info -->
+  <div id="top-bar">
+    <div class="info-chip">⚔️ <span class="val" id="atk-display">1</span></div>
+    <div class="info-chip">💰 <span class="val" id="gold-display">0</span></div>
+    <div class="info-chip">🗺️ <span class="val" id="stage-display">1</span></div>
+  </div>
+
+  <div id="double-indicator">💥 ضرب مضاعف!</div>
+
+  <!-- monster -->
+  <div id="monster-container">
+    <div id="effect-layer"></div>
+    <span id="monster-emoji">🪳</span>
+    <div id="monster-name">صرصور</div>
+    <div id="health-bar-wrap">
+      <div id="health-bar" style="width:100%"></div>
+      <div id="health-text">50 / 50</div>
+    </div>
+  </div>
+
+  <!-- skills bar -->
+  <div id="skills-bar"></div>
+
+  <!-- overlays -->
+  <div id="stage-overlay">
+    <div class="big-emoji" id="dead-emoji">💀</div>
+    <h3 id="overlay-title">مات الوحش!</h3>
+    <p id="overlay-gold">+5 ذهب 💰</p>
+    <button id="next-btn">التالي ▶</button>
+  </div>
+
+  <!-- upgrade screen -->
+  <div class="screen" id="upgrade-screen">
+    <h2>⚔️ تطوير الهجوم</h2>
+    <div id="upgrade-cards-container"></div>
+  </div>
+
+  <!-- skills screen -->
+  <div class="screen" id="skills-screen">
+    <h2>🔥 شراء المهارات</h2>
+    <div id="skill-cards-container"></div>
+  </div>
+
+  <!-- boss warning -->
+  <div id="boss-warning">
+    <div class="warn-emoji">⚠️</div>
+    <h2>⚠️ تحذير! الزعيم قادم! ⚠️</h2>
+    <p id="boss-warn-text">الزعيم الأقوى على وشك الظهور!</p>
+    <button id="boss-ok-btn">أنا مستعد! ⚔️</button>
+  </div>
+
+  <!-- win screen -->
+  <div id="win-screen">
+    <div class="trophy">🏆</div>
+    <h2>أنهيت اللعبة!</h2>
+    <p>أبدت أداءً رائعاً يا بطل 🎉</p>
+    <button id="restart-btn" onclick="restartGame()">العب مجدداً 🔄</button>
+  </div>
+
+</div>
+
+<!-- BOTTOM BAR -->
+<div id="bottom-bar">
+  <button class="nav-btn active-btn" id="btn-fight"   onclick="showFight()"   title="قتال">⚔️</button>
+  <button class="nav-btn"            id="btn-upgrade" onclick="showUpgrade()" title="تطوير">↑</button>
+  <button class="nav-btn"            id="btn-skills"  onclick="showSkills()"  title="مهارات">🔥</button>
+</div>
+
+<script>
+// ===================================================
+//  SOUND ENGINE
+// ===================================================
+const AC = new (window.AudioContext || window.webkitAudioContext)();
+function resumeAC() { if (AC.state === 'suspended') AC.resume(); }
+
+function playHit() {
+  resumeAC();
+  const o = AC.createOscillator(), g = AC.createGain();
+  o.connect(g); g.connect(AC.destination);
+  o.type = 'square';
+  o.frequency.setValueAtTime(220, AC.currentTime);
+  o.frequency.exponentialRampToValueAtTime(80, AC.currentTime + 0.08);
+  g.gain.setValueAtTime(0.18, AC.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime + 0.1);
+  o.start(); o.stop(AC.currentTime + 0.1);
+}
+
+function playHitDouble() {
+  resumeAC();
+  [220, 330].forEach((f, i) => {
+    const o = AC.createOscillator(), g = AC.createGain();
+    o.connect(g); g.connect(AC.destination);
+    o.type = 'square';
+    o.frequency.setValueAtTime(f, AC.currentTime + i * 0.04);
+    g.gain.setValueAtTime(0.2, AC.currentTime + i * 0.04);
+    g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime + i * 0.04 + 0.1);
+    o.start(AC.currentTime + i * 0.04);
+    o.stop(AC.currentTime + i * 0.04 + 0.12);
+  });
+}
+
+function playKill() {
+  resumeAC();
+  [180, 140, 100, 70].forEach((freq, i) => {
+    const o = AC.createOscillator(), g = AC.createGain();
+    o.connect(g); g.connect(AC.destination);
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(freq, AC.currentTime + i * 0.05);
+    g.gain.setValueAtTime(0.15, AC.currentTime + i * 0.05);
+    g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime + i * 0.05 + 0.18);
+    o.start(AC.currentTime + i * 0.05);
+    o.stop(AC.currentTime + i * 0.05 + 0.2);
+  });
+}
+
+function playNav() {
+  resumeAC();
+  const o = AC.createOscillator(), g = AC.createGain();
+  o.connect(g); g.connect(AC.destination);
+  o.type = 'sine';
+  o.frequency.setValueAtTime(440, AC.currentTime);
+  o.frequency.setValueAtTime(550, AC.currentTime + 0.07);
+  g.gain.setValueAtTime(0.15, AC.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime + 0.18);
+  o.start(); o.stop(AC.currentTime + 0.2);
+}
+
+function playUpgrade() {
+  resumeAC();
+  [330, 440, 550, 660].forEach((freq, i) => {
+    const o = AC.createOscillator(), g = AC.createGain();
+    o.connect(g); g.connect(AC.destination);
+    o.type = 'sine';
+    o.frequency.setValueAtTime(freq, AC.currentTime + i * 0.08);
+    g.gain.setValueAtTime(0.18, AC.currentTime + i * 0.08);
+    g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime + i * 0.08 + 0.15);
+    o.start(AC.currentTime + i * 0.08);
+    o.stop(AC.currentTime + i * 0.08 + 0.18);
+  });
+}
+
+function playBossAlarm() {
+  resumeAC();
+  for (let i = 0; i < 3; i++) {
+    const o = AC.createOscillator(), g = AC.createGain();
+    o.connect(g); g.connect(AC.destination);
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(60, AC.currentTime + i * 0.3);
+    o.frequency.exponentialRampToValueAtTime(120, AC.currentTime + i * 0.3 + 0.25);
+    g.gain.setValueAtTime(0.22, AC.currentTime + i * 0.3);
+    g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime + i * 0.3 + 0.28);
+    o.start(AC.currentTime + i * 0.3);
+    o.stop(AC.currentTime + i * 0.3 + 0.3);
+  }
+}
+
+function playSkillBuy() {
+  resumeAC();
+  [500, 650, 800].forEach((freq, i) => {
+    const o = AC.createOscillator(), g = AC.createGain();
+    o.connect(g); g.connect(AC.destination);
+    o.type = 'sine';
+    o.frequency.setValueAtTime(freq, AC.currentTime + i * 0.1);
+    g.gain.setValueAtTime(0.2, AC.currentTime + i * 0.1);
+    g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime + i * 0.1 + 0.18);
+    o.start(AC.currentTime + i * 0.1);
+    o.stop(AC.currentTime + i * 0.1 + 0.2);
+  });
+}
+
+function playTornado() {
+  resumeAC();
+  const o = AC.createOscillator(), g = AC.createGain();
+  o.connect(g); g.connect(AC.destination);
+  o.type = 'sawtooth';
+  o.frequency.setValueAtTime(80, AC.currentTime);
+  o.frequency.linearRampToValueAtTime(200, AC.currentTime + 1.5);
+  o.frequency.linearRampToValueAtTime(80, AC.currentTime + 3);
+  g.gain.setValueAtTime(0.15, AC.currentTime);
+  g.gain.setValueAtTime(0.15, AC.currentTime + 2.5);
+  g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime + 3);
+  o.start(); o.stop(AC.currentTime + 3.1);
+}
+
+function playMeteor() {
+  resumeAC();
+  [100, 80, 60, 40].forEach((freq, i) => {
+    const o = AC.createOscillator(), g = AC.createGain();
+    o.connect(g); g.connect(AC.destination);
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(freq * 3, AC.currentTime + i * 0.06);
+    o.frequency.exponentialRampToValueAtTime(freq, AC.currentTime + i * 0.06 + 0.25);
+    g.gain.setValueAtTime(0.25, AC.currentTime + i * 0.06);
+    g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime + i * 0.06 + 0.3);
+    o.start(AC.currentTime + i * 0.06);
+    o.stop(AC.currentTime + i * 0.06 + 0.35);
+  });
+}
+
+function playDoubleActivate() {
+  resumeAC();
+  // crackle
+  for (let i = 0; i < 6; i++) {
+    const o = AC.createOscillator(), g = AC.createGain();
+    o.connect(g); g.connect(AC.destination);
+    o.type = 'square';
+    const f = 200 + Math.random() * 600;
+    o.frequency.setValueAtTime(f, AC.currentTime + i * 0.05);
+    g.gain.setValueAtTime(0.12, AC.currentTime + i * 0.05);
+    g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime + i * 0.05 + 0.07);
+    o.start(AC.currentTime + i * 0.05);
+    o.stop(AC.currentTime + i * 0.05 + 0.09);
+  }
+}
+
+// ===================================================
+//  GAME DATA
+// ===================================================
+const stages = [
+  { emoji:'🪳', name:'صرصور',        hp:50,   gold:5,   boss:false },
+  { emoji:'🐜', name:'نملة',          hp:100,  gold:15,  boss:false },
+  { emoji:'🪰', name:'ذبابة',         hp:150,  gold:30,  boss:false },
+  { emoji:'🐞', name:'دعسوقة',        hp:200,  gold:50,  boss:false },
+  { emoji:'🪲', name:'خنفساء',        hp:300,  gold:80,  boss:false },
+  { emoji:'🦋', name:'فراشة',         hp:450,  gold:140, boss:false },
+  { emoji:'🦟', name:'بعوضة',         hp:500,  gold:150, boss:false },
+  { emoji:'🦗', name:'جندب',          hp:600,  gold:160, boss:false },
+  { emoji:'🪱', name:'دودة',          hp:800,  gold:200, boss:false },
+  { emoji:'🐛', name:'زعيم الحشرات 👑', hp:1500, gold:350, boss:true  },
+  { emoji:'🐌', name:'حلزون',         hp:1000, gold:200, boss:false },
+  { emoji:'🦂', name:'عقرب',          hp:1500, gold:250, boss:false },
+  { emoji:'🕷️', name:'عنكبوت',        hp:1800, gold:300, boss:false },
+  { emoji:'🪎', name:'جائزة! 🎁',     hp:10,   gold:500, boss:false },
+  { emoji:'🐣', name:'فرخ صغير',      hp:2000, gold:320, boss:false },
+  { emoji:'🐥', name:'كتكوت',         hp:2500, gold:380, boss:false },
+  { emoji:'🐁', name:'فأر صغير',      hp:2700, gold:400, boss:false },
+  { emoji:'🐀', name:'جرذ',           hp:3000, gold:420, boss:false },
+  { emoji:'🐇', name:'أرنب',          hp:3500, gold:450, boss:false },
+  { emoji:'🐢', name:'زعيم السلاحف 👑', hp:5000, gold:600, boss:true  },
+];
+
+// boss indices
+const bossStages = stages.map((s,i) => s.boss ? i : -1).filter(i => i >= 0);
+
+const upgradeLevels = [
+  { from:1, to:2, cost:150 },
+  { from:2, to:3, cost:300 },
+  { from:3, to:4, cost:500 },
+  { from:4, to:5, cost:1000 },
+  { from:5, to:6, cost:2000 },
+  { from:6, to:7, cost:2500 },
+  { from:7, to:8, cost:3000 },
+  { from:8, to:9, cost:3600 },
+  { from:9, to:10,cost:4000 },
+];
+
+// skills definition
+const skillDefs = [
+  {
+    id:'tornado', emoji:'🌪️', name:'إعصار الريح',
+    desc:'ينقص 10 كل 0.5 ثانية لمدة 3 ثواني',
+    cost:1000, cooldown:60,
+  },
+  {
+    id:'meteor', emoji:'☄️', name:'نيزك الموت',
+    desc:'يضرب الوحش بـ 100 ضرر فوري',
+    cost:1500, cooldown:90,
+  },
+  {
+    id:'double', emoji:'💥', name:'الضرب المضاعف',
+    desc:'يضاعف هجومك لمدة 10 ثواني',
+    cost:2000, cooldown:90,
+  },
+];
+
+// ===================================================
+//  STATE
+// ===================================================
+let gold = 0;
+let attack = 1;
+let stageIndex = 0;
+let currentHp = stages[0].hp;
+let dead = false;
+let doubleActive = false;
+let doubleTimer = null;
+
+// skills state: { owned, charging, ready, chargeStart, chargeEnd, intervalId }
+const skillState = {};
+skillDefs.forEach(sk => {
+  skillState[sk.id] = { owned: false, charging: false, ready: false, chargeStart: 0, chargeEnd: 0, intervalId: null };
+});
+
+// ===================================================
+//  BUILD UPGRADE CARDS
+// ===================================================
+function buildUpgradeCards() {
+  const cont = document.getElementById('upgrade-cards-container');
+  cont.innerHTML = '';
+  upgradeLevels.forEach((lvl, i) => {
+    const card = document.createElement('div');
+    card.className = 'upgrade-card';
+    card.id = 'ucard-' + i;
+    card.innerHTML = `
+      <button class="up-btn" id="up-btn-${i}" onclick="doUpgrade(${i})">
+        ${lvl.cost} 💰
+      </button>
+      <div class="upgrade-info">
+        <div class="up-label">الهجوم ${lvl.from} ← ${lvl.to}</div>
+        <div class="up-val">⚔️×${lvl.from} → ⚔️×${lvl.to}</div>
+      </div>`;
+    cont.appendChild(card);
+  });
+}
+
+function updateUpgradeButtons() {
+  upgradeLevels.forEach((lvl, i) => {
+    const btn = document.getElementById('up-btn-' + i);
+    if (!btn) return;
+    if (attack > lvl.from) {
+      btn.textContent = '✅ مكتمل'; btn.disabled = true;
+    } else if (attack === lvl.from) {
+      btn.textContent = lvl.cost + ' 💰'; btn.disabled = gold < lvl.cost;
+    } else {
+      btn.textContent = lvl.cost + ' 💰'; btn.disabled = true;
+    }
+  });
+}
+
+function doUpgrade(idx) {
+  const lvl = upgradeLevels[idx];
+  if (attack !== lvl.from) return;
+  if (gold < lvl.cost) return;
+  gold -= lvl.cost;
+  attack++;
+  playUpgrade();
+  updateUI();
+}
+
+// ===================================================
+//  BUILD SKILL CARDS
+// ===================================================
+function buildSkillCards() {
+  const cont = document.getElementById('skill-cards-container');
+  cont.innerHTML = '';
+  skillDefs.forEach(sk => {
+    const st = skillState[sk.id];
+    const card = document.createElement('div');
+    card.className = 'skill-card' + (st.owned ? ' owned' : '');
+    card.id = 'skcard-' + sk.id;
+    card.innerHTML = `
+      <button class="sk-buy-btn" id="sk-buy-${sk.id}" onclick="buySkill('${sk.id}')">
+        ${st.owned ? '✅ تمتلكها' : sk.cost + ' 💰'}
+      </button>
+      <div class="skill-info">
+        <div class="sk-name">${sk.emoji} ${sk.name}</div>
+        <div class="sk-desc">${sk.desc} | شحن: ${sk.cooldown}ث</div>
+      </div>`;
+    cont.appendChild(card);
+  });
+}
+
+function updateSkillCards() {
+  skillDefs.forEach(sk => {
+    const st = skillState[sk.id];
+    const btn = document.getElementById('sk-buy-' + sk.id);
+    if (!btn) return;
+    const card = document.getElementById('skcard-' + sk.id);
+    if (st.owned) {
+      btn.textContent = '✅ تمتلكها'; btn.disabled = true;
+      card.classList.add('owned');
+    } else {
+      btn.textContent = sk.cost + ' 💰';
+      btn.disabled = gold < sk.cost;
+    }
+  });
+}
+
+function buySkill(id) {
+  const sk = skillDefs.find(s => s.id === id);
+  const st = skillState[id];
+  if (st.owned || gold < sk.cost) return;
+  gold -= sk.cost;
+  st.owned = true;
+  playSkillBuy();
+  updateUI();
+  renderSkillBar();
+  buildSkillCards();
+}
+
+// ===================================================
+//  SKILL BAR
+// ===================================================
+function renderSkillBar() {
+  const bar = document.getElementById('skills-bar');
+  bar.innerHTML = '';
+  skillDefs.forEach(sk => {
+    const st = skillState[sk.id];
+    if (!st.owned) return;
+    const slot = document.createElement('div');
+    slot.className = 'skill-slot';
+    slot.id = 'slot-' + sk.id;
+    slot.setAttribute('data-id', sk.id);
+    slot.innerHTML = `<span>${sk.emoji}</span>`;
+    if (st.ready) {
+      slot.classList.add('ready');
+      slot.onclick = () => activateSkill(sk.id);
+    } else if (st.charging) {
+      slot.classList.add('charging');
+      // charge bar
+      const bar2 = document.createElement('div');
+      bar2.className = 'skill-charge-bar';
+      bar2.id = 'chbar-' + sk.id;
+      bar2.style.width = '0%';
+      slot.appendChild(bar2);
+      const cd = document.createElement('div');
+      cd.className = 'skill-cd';
+      cd.id = 'skcd-' + sk.id;
+      slot.appendChild(cd);
+    } else {
+      // not yet charged (just bought or reset)
+      slot.classList.add('charging');
+      startCharging(sk.id);
+      // add bar
+      const bar2 = document.createElement('div');
+      bar2.className = 'skill-charge-bar';
+      bar2.id = 'chbar-' + sk.id;
+      bar2.style.width = '0%';
+      slot.appendChild(bar2);
+      const cd = document.createElement('div');
+      cd.className = 'skill-cd';
+      cd.id = 'skcd-' + sk.id;
+      slot.appendChild(cd);
+    }
+    bar.appendChild(slot);
+  });
+}
+
+function startCharging(id) {
+  const sk = skillDefs.find(s => s.id === id);
+  const st = skillState[id];
+  if (st.intervalId) clearInterval(st.intervalId);
+  st.charging = true;
+  st.ready = false;
+  st.chargeStart = Date.now();
+  st.chargeEnd = Date.now() + sk.cooldown * 1000;
+  st.intervalId = setInterval(() => {
+    const now = Date.now();
+    const elapsed = now - st.chargeStart;
+    const total = sk.cooldown * 1000;
+    const pct = Math.min(100, (elapsed / total) * 100);
+    const remaining = Math.max(0, Math.ceil((st.chargeEnd - now) / 1000));
+    const chbar = document.getElementById('chbar-' + id);
+    const cdEl  = document.getElementById('skcd-' + id);
+    if (chbar) chbar.style.width = pct + '%';
+    if (cdEl)  cdEl.textContent = remaining + 'ث';
+    if (now >= st.chargeEnd) {
+      clearInterval(st.intervalId);
+      st.charging = false;
+      st.ready = true;
+      renderSkillBar();
+    }
+  }, 250);
+}
+
+function activateSkill(id) {
+  const st = skillState[id];
+  if (!st.ready) return;
+  st.ready = false;
+  if (id === 'tornado') activateTornado();
+  if (id === 'meteor')  activateMeteor();
+  if (id === 'double')  activateDouble();
+  startCharging(id);
+  renderSkillBar();
+}
+
+function activateTornado() {
+  playTornado();
+  const layer = document.getElementById('effect-layer');
+  const el = document.createElement('div');
+  el.className = 'tornado-effect';
+  el.textContent = '🌪️';
+  layer.appendChild(el);
+  let ticks = 0;
+  const total = 6; // 3 sec / 0.5s
+  const iv = setInterval(() => {
+    if (dead) { clearInterval(iv); layer.removeChild(el); return; }
+    dealDamage(10, true);
+    ticks++;
+    if (ticks >= total) {
+      clearInterval(iv);
+      if (layer.contains(el)) layer.removeChild(el);
+    }
+  }, 500);
+}
+
+function activateMeteor() {
+  playMeteor();
+  const layer = document.getElementById('effect-layer');
+  const el = document.createElement('div');
+  el.className = 'meteor-effect';
+  el.textContent = '☄️';
+  layer.appendChild(el);
+  setTimeout(() => {
+    if (!dead) dealDamage(100, true);
+    setTimeout(() => { if (layer.contains(el)) layer.removeChild(el); }, 200);
+  }, 400);
+}
+
+function activateDouble() {
+  playDoubleActivate();
+  if (doubleTimer) clearTimeout(doubleTimer);
+  doubleActive = true;
+  document.getElementById('double-indicator').classList.add('show');
+  // aura
+  const el = document.getElementById('monster-emoji');
+  const aura = document.createElement('div');
+  aura.className = 'double-aura';
+  aura.id = 'double-aura';
+  el.parentNode.insertBefore(aura, el);
+  doubleTimer = setTimeout(() => {
+    doubleActive = false;
+    document.getElementById('double-indicator').classList.remove('show');
+    const a = document.getElementById('double-aura');
+    if (a) a.remove();
+  }, 10000);
+}
+
+// ===================================================
+//  CORE GAME
+// ===================================================
+function updateUI() {
+  document.getElementById('gold-display').textContent = gold;
+  document.getElementById('atk-display').textContent = doubleActive ? (attack*2)+'(×2)' : attack;
+  document.getElementById('stage-display').textContent = stageIndex + 1;
+  updateUpgradeButtons();
+  updateSkillCards();
+}
+
+function loadStage(idx) {
+  if (idx >= stages.length) { showWin(); return; }
+  stageIndex = idx;
+  const s = stages[idx];
+  currentHp = s.hp;
+  dead = false;
+  const el = document.getElementById('monster-emoji');
+  el.className = '';
+  el.textContent = s.emoji;
+  document.getElementById('monster-name').textContent = s.name;
+  // clear effect layer
+  document.getElementById('effect-layer').innerHTML = '';
+  updateHealthBar();
+  updateUI();
+}
+
+function updateHealthBar() {
+  const s = stages[stageIndex];
+  const pct = Math.max(0, currentHp / s.hp * 100);
+  document.getElementById('health-bar').style.width = pct + '%';
+  document.getElementById('health-text').textContent = Math.max(0, currentHp) + ' / ' + s.hp;
+}
+
+function dealDamage(dmg, isSkill) {
+  if (dead) return;
+  currentHp -= dmg;
+  updateHealthBar();
+  // float from center
+  const rect = document.getElementById('monster-emoji').getBoundingClientRect();
+  const cx = rect.left + rect.width/2 + (Math.random()-0.5)*40;
+  const cy = rect.top  + rect.height/2 + (Math.random()-0.5)*30;
+  spawnFloat(cx, cy, '-' + dmg, isSkill ? 'skill-float' : 'dmg-float');
+  if (currentHp <= 0 && !dead) killMonster();
+}
+
+function killMonster() {
+  dead = true;
+  const s = stages[stageIndex];
+  gold += s.gold;
+  updateUI();
+  playKill();
+  const el = document.getElementById('monster-emoji');
+  el.classList.add('dead');
+  setTimeout(() => {
+    const rect = el.getBoundingClientRect();
+    spawnFloat(rect.left + rect.width/2, rect.top + rect.height/2, '+' + s.gold + ' 💰', 'gold-float');
+  }, 100);
+  // check if next stage is boss
+  const nextIdx = stageIndex + 1;
+  if (nextIdx < stages.length && stages[nextIdx].boss) {
+    setTimeout(() => showBossWarning(s, stages[nextIdx]), 500);
+  } else {
+    setTimeout(() => showStageOverlay(s), 500);
+  }
+}
+
+document.getElementById('monster-emoji').addEventListener('click', function(e) {
+  if (dead) return;
+  if (document.getElementById('upgrade-screen').classList.contains('visible')) return;
+  if (document.getElementById('skills-screen').classList.contains('visible')) return;
+  const dmg = doubleActive ? attack * 2 : attack;
+  currentHp -= dmg;
+  updateHealthBar();
+  if (doubleActive) {
+    playHitDouble();
+    spawnFloat(e.clientX, e.clientY, '💥-' + dmg, 'skill-float');
+  } else {
+    playHit();
+    spawnFloat(e.clientX, e.clientY, '-' + dmg, 'dmg-float');
+  }
+  const el = document.getElementById('monster-emoji');
+  el.classList.remove('hit');
+  void el.offsetWidth;
+  el.classList.add('hit');
+  if (currentHp <= 0 && !dead) killMonster();
+});
+
+function spawnFloat(x, y, text, cls) {
+  const div = document.createElement('div');
+  div.className = cls;
+  div.textContent = text;
+  div.style.left = (x - 20) + 'px';
+  div.style.top  = (y - 20) + 'px';
+  document.body.appendChild(div);
+  setTimeout(() => div.remove(), 900);
+}
+
+function showBossWarning(prevStage, bossStage) {
+  playBossAlarm();
+  document.getElementById('boss-warn-text').textContent = bossStage.emoji + ' ' + bossStage.name + ' على وشك الظهور!';
+  document.getElementById('boss-warning').classList.add('show');
+  document.getElementById('boss-ok-btn')._prevStage = prevStage;
+}
+
+document.getElementById('boss-ok-btn').addEventListener('click', function() {
+  document.getElementById('boss-warning').classList.remove('show');
+  showStageOverlay(this._prevStage);
+});
+
+function showStageOverlay(s) {
+  document.getElementById('dead-emoji').textContent = '💀';
+  document.getElementById('overlay-title').textContent = 'قتلت ' + s.name + '!';
+  document.getElementById('overlay-gold').textContent = '+' + s.gold + ' ذهب 💰';
+  document.getElementById('stage-overlay').classList.add('show');
+}
+
+document.getElementById('next-btn').addEventListener('click', function() {
+  document.getElementById('stage-overlay').classList.remove('show');
+  loadStage(stageIndex + 1);
+  showFight();
+});
+
+// nav
+function showFight() {
+  playNav();
+  document.getElementById('upgrade-screen').classList.remove('visible');
+  document.getElementById('skills-screen').classList.remove('visible');
+  document.getElementById('btn-fight').classList.add('active-btn');
+  document.getElementById('btn-upgrade').classList.remove('active-btn');
+  document.getElementById('btn-skills').classList.remove('active-btn');
+}
+function showUpgrade() {
+  playNav();
+  document.getElementById('upgrade-screen').classList.add('visible');
+  document.getElementById('skills-screen').classList.remove('visible');
+  document.getElementById('btn-upgrade').classList.add('active-btn');
+  document.getElementById('btn-fight').classList.remove('active-btn');
+  document.getElementById('btn-skills').classList.remove('active-btn');
+  updateUI();
+}
+function showSkills() {
+  playNav();
+  document.getElementById('skills-screen').classList.add('visible');
+  document.getElementById('upgrade-screen').classList.remove('visible');
+  document.getElementById('btn-skills').classList.add('active-btn');
+  document.getElementById('btn-fight').classList.remove('active-btn');
+  document.getElementById('btn-upgrade').classList.remove('active-btn');
+  buildSkillCards();
+}
+
+function showWin() {
+  document.getElementById('win-screen').classList.add('show');
+}
+
+function restartGame() {
+  gold = 0; attack = 1; stageIndex = 0; doubleActive = false;
+  if (doubleTimer) clearTimeout(doubleTimer);
+  document.getElementById('double-indicator').classList.remove('show');
+  const aura = document.getElementById('double-aura');
+  if (aura) aura.remove();
+  // reset skills
+  skillDefs.forEach(sk => {
+    const st = skillState[sk.id];
+    if (st.intervalId) clearInterval(st.intervalId);
+    st.owned = false; st.charging = false; st.ready = false;
+  });
+  document.getElementById('win-screen').classList.remove('show');
+  document.getElementById('stage-overlay').classList.remove('show');
+  document.getElementById('skills-bar').innerHTML = '';
+  buildUpgradeCards();
+  buildSkillCards();
+  loadStage(0);
+  showFight();
+}
+
+// ===================================================
+//  SAVE & LOAD  (localStorage)
+// ===================================================
+const SAVE_KEY = 'monster_clicker_save';
+
+function saveGame() {
+  const data = { gold, attack, stageIndex, skills: {} };
+  skillDefs.forEach(sk => { data.skills[sk.id] = { owned: skillState[sk.id].owned }; });
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); } catch(e) {}
+}
+
+function loadGame() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return false;
+    const data = JSON.parse(raw);
+    gold       = data.gold        ?? 0;
+    attack     = data.attack      ?? 1;
+    stageIndex = data.stageIndex  ?? 0;
+    if (data.skills) {
+      skillDefs.forEach(sk => { if (data.skills[sk.id]?.owned) skillState[sk.id].owned = true; });
+    }
+    return true;
+  } catch(e) { return false; }
+}
+
+setInterval(saveGame, 5000);
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveGame(); });
+window.addEventListener('pagehide', saveGame);
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+// ===================================================
+//  INIT
+// ===================================================
+buildUpgradeCards();
+buildSkillCards();
+
+(function() {
+  const hasSave = loadGame();
+  if (hasSave) {
+    const s = stages[stageIndex];
+    currentHp = s.hp; dead = false;
+    document.getElementById('monster-emoji').textContent = s.emoji;
+    document.getElementById('monster-name').textContent  = s.name;
+    updateHealthBar(); updateUI();
+    skillDefs.forEach(sk => { if (skillState[sk.id].owned) startCharging(sk.id); });
+    renderSkillBar();
+    const toast = document.createElement('div');
+    toast.textContent = '✅ تم استئناف لعبتك!';
+    Object.assign(toast.style, {
+      position:'fixed', bottom:'90px', left:'50%', transform:'translateX(-50%)',
+      background:'#1a3a8f', color:'#fff', borderRadius:'20px', padding:'8px 20px',
+      fontFamily:'Tajawal,sans-serif', fontWeight:'700', fontSize:'14px',
+      zIndex:'9999', transition:'opacity 1s'
+    });
+    document.body.appendChild(toast);
+    setTimeout(() => { toast.style.opacity='0'; setTimeout(()=>toast.remove(),1000); }, 2500);
+  } else {
+    loadStage(0);
+  }
+})();
+
+const _origRestart = restartGame;
+window.restartGame = function() {
+  try { localStorage.removeItem(SAVE_KEY); } catch(e) {}
+  _origRestart();
+};
+</script>
+</body>
+</html>
